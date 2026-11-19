@@ -3,6 +3,10 @@ const MIN_DIAMETER = 10;
 const MAX_DIAMETER = 40;
 
 let port, connectBtn; // Declare global variables
+let ballX;
+let ballY;
+// 新增：移动速度（数字越大，球滑得越快）
+let speed = 6;
 
 function setup() {
   setupSerial(); // Run our serial setup function (below)
@@ -10,6 +14,9 @@ function setup() {
   // Create a canvas that is the size of our browser window.
   // windowWidth and windowHeight are p5 variables
   createCanvas(windowWidth, windowHeight);
+
+  ballX = windowWidth / 2;
+  ballY = windowHeight / 2;
 }
 
 function draw() {
@@ -26,8 +33,31 @@ function draw() {
   let y = map(Number(arr[1]), 512, 1023, 0, windowHeight);
   let diameter = map(Number(arr[2]), 512, 1023, MIN_DIAMETER, MAX_DIAMETER);
 
+  // 处理左右移动
+  if (x < 400) {
+    ballX -= speed; // 摇杆向左，球往左滑
+  } else if (x > 600) {
+    ballX += speed; // 摇杆向右，球往右滑
+  }
+
+  // 处理上下移动
+  if (y < 400) {
+    ballY -= speed; // 摇杆向上，球往上滑
+  } else if (y > 600) {
+    ballY += speed; // 摇杆向下，球往下滑
+  }
+
+  // 边界限制：防止球滑出屏幕外
+  ballX = constrain(ballX, 0, windowWidth);
+  ballY = constrain(ballY, 0, windowHeight);
+
+  // 用电位器控制球的大小
+  // let diameter = map(potVal, 0, 1023, MIN_DIAMETER, MAX_DIAMETER);
+
+  background("teal"); // Set background to teal
+
   // Draw a circle using our readings
-  circle(x, y, diameter);
+  circle(ballX, ballY, diameter);
 }
 
 // Three helper functions for managing the serial connection.
