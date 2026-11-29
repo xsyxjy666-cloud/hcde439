@@ -57,10 +57,10 @@ function mouseMoved() {
   if (!port.opened()) return; // If the port is not open, exit the function
 
   if (mouseX < windowWidth / 2 && lastMouseSide !== 1) { // If the mouse is on the left half of the screen and it was not on the left half last time
-    port.write('L'); // Send "L" to the Arduino
+    port.write(['L']); // Send "L" to the Arduino
     lastMouseSide = 1; // Update the lastMouseSide variable to indicate the mouse is on the left
   } else if (mouseX >= windowWidth / 2 && lastMouseSide !== 2) { // If the mouse is on the right half of the screen and it was not on the right half last time
-    port.write('R'); // Send "R" to the Arduino
+    port.write(['R']); // Send "R" to the Arduino
     lastMouseSide = 2; // Update the lastMouseSide variable to indicate the mouse is on the right
   }
 }
