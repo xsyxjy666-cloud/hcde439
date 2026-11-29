@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, maximum-scale=1.0" />
+
+    <title>Shuyi's HCDE 439 Physical Computing Page!</title>
+
+    <link href="style.css" rel="stylesheet" type="text/css" />
+  </head>
+  <body>
+    <h1 style="text-align: center;">Shuyi's Assignment 6: Talking to the web!</h1>
+    <div style="width: 80%; margin: 0 auto; text-align: center;">
+      <h2>Schematic</h2>
+      <img src="a6_sch.jpg" width="80%" id="a6_sch">
+      <div class="resistor-calculation">
+      <h3>Schematic Explanation:</h3>
+        <ul>
+          <li><b>Input:</b> Two capacitive touch pads (connected to Pin 2 and Pin 3 with 1MΩ resistors). Touching the left pad turns the left half of the webpage pink; touching the right pad turns the right half blue.</li>
+          <li><b>Output:</b> An RGB LED connected to PWM pins 9, 10, and 11. The color of the LED is controlled by the mouse position on the webpage (moving the mouse to the left half makes the LED pink, moving to the right half makes it blue).</li>
+        </ul>
+        <h4>Resistor Calculation:</h4>
+        <ul>
+          <li><b>Red & Green LED:</b><br> For a 5V supply and a red/green LED (V_LED ≈ 2.0V, I = 20mA), <br>R1 = R2 = (5 − 2.0) / 0.02 = 150Ω. So I used 220Ω resistors for each LED. </li>
+          <li><b>Blue LED:</b><br>For a 5V supply and a blue LED (V_LED ≈ 3.3V, I = 20mA), <br>R3 = (5 − 3.3) / 0.02 = 85Ω. So I used 100Ω resistors for each LED. </li>
+          <li><b>Capacitive Touch Pad:</b><br>The 1MΩ resistor limits the current to a safe level for the Arduino pin. (I = V/R = 5V/1MΩ = 0.005mA)</li>
+        </ul>
+    </div>
+    <br>
+    <div style="width: 700px; margin: 0 auto; text-align: center;">
+      <h2>Circuit</h2>
+      <img src="a6_s.jpg" width="80%" /><br>
+      <img src="a6_s2.jpg" width="80%" />
+    </div><br>
+    <div style="text-align: left;">
+      <h2 style="text-align: center;">Firmware</h2>
+      <pre><code>
+        // Derived from CapacitiveSense Library Demo Sketch by Paul Badger 2008
+        #include &lt;CapacitiveSensor.h&gt;
+
+        // Set up the Capacitive sensor with send pin 6 and receive pin 2
+        CapacitiveSensor cs_6_2 = CapacitiveSensor(6, 2);
+        // Set up the Capacitive sensor with send pin 7 and receive pin 3
+        CapacitiveSensor cs_7_3 = CapacitiveSensor(7, 3);
+
+        int pinR = 11; // Set up the red pin for the RGB LED to PWM pin 11
+        int pinG = 10; // Set up the green pin for the RGB LED to PWM pin 10
+        int pinB = 9; // Set up the blue pin for the RGB LED to PWM pin 9
+
+        int isTouchedL = 0; // Variable to track if the left touch pad is currently being touched
+        int isTouchedR = 0; // Variable to track if the right touch pad is currently being touched
+
+        // Setup function runs once at the beginning
+        void setup() {
+          // Begin Serial communication to print values
+          Serial.begin(9600);
+          // turn off autocalibrate on channel 1
+          cs_6_2.set_CS_AutocaL_Millis(0xFFFFFFFF);
+          // turn off autocalibrate on channel 1
+          cs_7_3.set_CS_AutocaL_Millis(0xFFFFFFFF);
+          pinMode(pinR, OUTPUT); // Set the red pin for the RGB LED as an output
+          pinMode(pinG, OUTPUT); // Set the green pin for the RGB LED as an output
+          pinMode(pinB, OUTPUT); // Set the blue pin for the RGB LED as an output
+        }
+
+        // Loop function runs repeatedly forever
+        void loop() {
+          // Read the smoothed capacitive sensor value for capacitive touch sensor 1
+          int sensorValueL = cs_6_2.capacitiveSensor(30);
+          // Read the smoothed capacitive sensor value for capacitive touch sensor 2
+          int sensorValueR = cs_7_3.capacitiveSensor(30);
+          // Detect the moment the finger touches down the left capacitive touch, if reading is above threshold and it was not touched before
+          if (sensorValueL > 1000 && isTouchedL == 0) {
+            // Mark as touched
+            isTouchedL = 1;
+          // Detect if the finger is removed (below threshold)
+          } else if (sensorValueL < 1000 && isTouchedL == 1) {
+            // Mark as untouched
+            isTouchedL = 0;
+          }
+
+          // Detect the moment the finger touches down the right capacitive touch, if reading is above threshold and it was not touched before
+          if (sensorValueR > 1000 && isTouchedR == 0) {
+            // Mark as touched
+            isTouchedR = 1;
+          // Detect if the finger is removed (below threshold)
+          } else if (sensorValueR < 1000 && isTouchedR == 1) {
+            // Mark as untouched
+            isTouchedR = 0;
+          }
+
+          Serial.print(isTouchedL); // Sends the left touch information to the web
+          Serial.print(","); // Split the information using ","
+          Serial.println(isTouchedR); // Sends the right touch information to the web
+
+          
+          // Check if there is incoming data from the web
+          if (Serial.available() > 0) {
+            // Read the incoming character sent by the mouse position
+            char mousePos = Serial.read();
+            // If the mouse is on the left side
+            if (mousePos == 'L') {
+              analogWrite(pinR, 255); // Set red brightness
+              analogWrite(pinG, 30);  // Set green brightness
+              analogWrite(pinB, 5);   // Set blue brightness
+            } else if (mousePos == 'R') {
+              // If the mouse is on the right side
+              analogWrite(pinR, 40);  // Set red brightness
+              analogWrite(pinG, 60);  // Set green brightness
+              analogWrite(pinB, 80);  // Set blue brightness
+            }
+          }
+          // Wait 50 milliseconds for stability
+          delay(50); 
+        }
+      </code></pre>
+      
+      <div class="resistor-calculation">
+        <h3>Value Justification:</h3>
+        <ul>
+          <li><b>int sensorValue = cs_6_2.capacitiveSensor(30):</b><br>Call the function to get the capacitive sensor value with 30 samples, which helps to reduce noise without sacrificing too much response time.</li>
+          <li><b>if sensorValue > 1000 / if sensorValue < 1000:</b><br>I tested the sensor readings and found that when the sensor is not touched, the value is around 20, and when touched, it jumps to 1000+.<img src="a4_2.gif" width="500" /></li>
+        </ul>
+      </div>
+    </div>
+
+    <div style="text-align: left;">
+      <h2 style="text-align: center;">Webpage's p5.js Code</h2>
+      <pre><code>
+        const BAUD_RATE = 9600; // This should match the baud rate in your Arduino sketch
+        let port, connectBtn; // Declare the serial port variable and the connect button variable
+        let leftTouch = 0; // Variable to store the state of the left touch pad 
+        let rightTouch = 0; // Variable to store the state of the right touch pad
+        let lastMouseSide = 0; // Variable to track the previous mouse position (0 for initial value, 1 for left, 2 for right)
+
+        // The setup function is called once when the program starts
+        function setup() {
+          setupSerial(); // Run our serial setup function (below)
+
+          // Create a canvas that is the size of our browser window.
+          // windowWidth and windowHeight are p5 variables
+          createCanvas(windowWidth, windowHeight);
+
+          // p5 text settings. BOLD and CENTER are constants provided by p5.
+          // See the "Typography" section in the p5 reference: https://p5js.org/reference/
+          textFont("system-ui", 50);
+          textStyle(BOLD);
+          textAlign(CENTER, CENTER);
+        }
+
+        // The draw function is called repeatedly, in a loop
+        function draw() {
+          const portIsOpen = checkPort(); // Check whether the port is open (see checkPort function below)
+          if (!portIsOpen) return; // If the port is not open, exit the draw loop
+
+          let str = port.readUntil("\n"); // Read from the port until the newline
+          if (str.length > 0) { // If we got a string from the port
+            let data = str.trim().split(","); // Trim whitespace and split on commas
+            if (data.length == 2) { // If we got two values (left and right touch)
+              leftTouch = int(data[0]); // Convert the first value to an integer and store it in leftTouch
+              rightTouch = int(data[1]); // Convert the second value to an integer and store it in rightTouch
+            }
+          }
+
+          clear(); // Clear the canvas
+          background(211, 200, 247); // Make the background light purple
+          stroke(2, 150, 30); // Set the stroke color to green
+
+          if (leftTouch == 1) { // If the left touch pad is touched
+            fill(255, 192, 232); // fill the left half with pink
+          }else{ // If the left touch pad is not touched
+            fill(211, 200, 247); // fill the left half with light purple
+          }
+          rect(0, 0, windowWidth / 2, windowHeight); // Draw the left half of the screen
+
+          if (rightTouch == 1) { // If the right touch pad is touched
+            fill(84, 172, 255); // fill the right half with light blue
+          }else{ // If the right touch pad is not touched
+            fill(211, 200, 247); // fill the right half with light purple
+          }
+          rect(windowWidth / 2, 0, windowWidth / 2, windowHeight); // Draw the right half of the screen
+        }
+
+        // The mouseMoved function is called whenever the mouse moves
+        function mouseMoved() {
+          if (!port.opened()) return; // If the port is not open, exit the function
+
+          if (mouseX < windowWidth / 2 && lastMouseSide !== 1) { // If the mouse is on the left half of the screen and it was not on the left half last time
+            port.write(['L']); // Send "L" to the Arduino
+            lastMouseSide = 1; // Update the lastMouseSide variable to indicate the mouse is on the left
+          } else if (mouseX >= windowWidth / 2 && lastMouseSide !== 2) { // If the mouse is on the right half of the screen and it was not on the right half last time
+            port.write(['R']); // Send "R" to the Arduino
+            lastMouseSide = 2; // Update the lastMouseSide variable to indicate the mouse is on the right
+          }
+        }
+
+        // Three helper functions for managing the serial connection.
+        function setupSerial() {
+          port = createSerial(); // Create a new serial port object
+
+          // Check to see if there are any ports we have used previously
+          let usedPorts = usedSerialPorts();
+          if (usedPorts.length > 0) {
+            // If there are ports we've used, open the first one
+            port.open(usedPorts[0], BAUD_RATE);
+          }
+
+          // create a connect button
+          connectBtn = createButton("Connect to Arduino");
+          connectBtn.position(5, 5); // Position the button in the top left of the screen.
+          connectBtn.mouseClicked(onConnectButtonClicked); // When the button is clicked, run the onConnectButtonClicked function
+        }
+
+        function checkPort() {
+          if (!port.opened()) {
+            // If the port is not open, change button text
+            connectBtn.html("Connect to Arduino");
+            // Set background to gray
+            background("gray");
+            return false;
+          } else {
+            // Otherwise we are connected
+            connectBtn.html("Disconnect");
+            return true;
+          }
+        }
+
+        function onConnectButtonClicked() {
+          // When the connect button is clicked
+          if (!port.opened()) {
+            // If the port is not opened, we open it
+            port.open(BAUD_RATE);
+          } else {
+            // Otherwise, we close it!
+            port.close();
+          }
+        }
+      </code></pre>
+    </div>
+
+    <br>
+    <div style="width: 80%; margin: 0 auto; text-align: center;">
+      <h2>Circuit's Operation</h2>
+      <img src="a6.gif" width="500" />
+      <br>
+      <img src="a6_2.gif" width="500" />
+    </div>
+    </div>
+  </body>
+</html>
