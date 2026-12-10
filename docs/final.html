@@ -9,8 +9,352 @@
     <link href="style.css" rel="stylesheet" />
   </head>
   <body>
-    <h1>Shuyi's Final Project!</h1>
-      <img src="fpp.jpg" />
-      <img src="fpp2.jpg" />
+    <h1 style="text-align: center;">Shuyi's Final Project: 
+      <br>The Interactive Touch & Remote Light!</h1>
+      <br>
+
+    <div style="width: 80%; margin: 0 auto; text-align: center;">
+      <h2>Overview</h2>
+      <p style="text-align: left;">
+        The Interactive Touch & Remote Light is a lighting device that helps users control hard-to-reach lights without walking over to it. It uses an <b>IR remote</b> to turn the light on/off, and a <b>capacitive touch pad</b> to fade the LED brightness up and down. Releasing the pad locks the light at its current brightness. A passive buzzer provides audio confirmation for remote presses.
+      </p>
+      <img src="fp_d.gif" width="100%" alt="Demo"/>
+      <p><i>Demo</i></p>
+    </div>
+    <br>
+
+    <div style="text-align: center;">
+      <h2>Technical Implementation</h2>
+
+      <div class="resistor-calculation" style="width: 60%; margin: 0 auto; text-align: left;">
+        <h3 style="text-align: center;">Bill of Materials (BOM)</h3>
+        <ul style="list-style-type: disc; padding-left: 20px;">
+          <li>Arduino Uno</li>
+          <li>12V LED Strip & N-MOSFET</li>
+          <li>IR Receiver & Remote</li>
+          <li>Capacitive Touch Pad (1MΩ resistor)</li>
+          <li>Passive Buzzer</li>
+          <li>Cardboard Enclosure</li>
+        </ul>
+      </div>
+
+      <br>
+      <div>
+        <h3>Schematic</h3>
+        <img src="fp_sch.jpg" width="60%" />
+          <p>
+            The 12V power supply ground is connected to the Arduino GND (common ground), so the MOSFET can properly switch the LED strip. The IR receiver is connected to Pin 2, the capacitive touch pad uses Pins 6 and 7, the buzzer is on Pin 10, and the MOSFET gate is on Pin 11.
+          </p>
+      </div>
+
+      <br>
+      <div>
+        <h3>Circuit</h3>
+        <img src="fp_s.png" width="80%" />
+        <img src="fp_s2.png" width="80%" />
+        <img src="fp_s3.png" width="80%" />
+        <p><i>All components are mounted inside a painted and decorated box/bucket enclosure.</i></p>
+      </div>
+
+      <br>
+      <div style="text-align: left;">
+        <h3 style="text-align: center;">Code</h3>
+        <pre><code>
+          // Derived from CapacitiveSense Library Demo Sketch by Paul Badger 2008
+          #include &lt;CapacitiveSensor.h&gt;
+
+          // Pin connected to the MOSFET gate for the LED strip
+          const int LED_PIN = 11;
+          // Pin connected to the passive buzzer
+          const int BUZZER_PIN = 10;
+          // Pin connected to the IR receiver output
+          const int IR_PIN = 2;
+          // Send pin for the capacitive touch sensor
+          const int TOUCH_SEND = 6;
+          // Receive pin for the capacitive touch sensor
+          const int TOUCH_RECEIVE = 7;
+
+          // Set up the Capacitive sensor with send pin 6 and receive pin 7
+          CapacitiveSensor cs_6_7 = CapacitiveSensor(TOUCH_SEND, TOUCH_RECEIVE);
+
+          // Track whether the LED is currently on
+          bool isLightOn = false;
+          // Current brightness value (0 to 255)
+          int brightness = 0;
+          // Track whether the touch pad is currently being touched
+          bool isTouched = false;
+          // Fade direction: 1 = getting brighter, -1 = getting dimmer
+          int fadeDirection = 1;
+          // Record the time of the last valid IR press (in milliseconds)
+          // Use unsigned long because millis() returns unsigned long
+          unsigned long lastIRTime = 0;
+
+          // Setup function runs once at the beginning
+          void setup() {
+            // Start serial communication for debugging
+            Serial.begin(9600);
+            // Turn off auto-calibration for the capacitive sensor
+            cs_6_7.set_CS_AutocaL_Millis(0xFFFFFFFF);
+
+            // Set the LED pin as an output
+            pinMode(LED_PIN, OUTPUT);
+            // Set the buzzer pin as an output
+            pinMode(BUZZER_PIN, OUTPUT);
+            // Set the IR pin as an input
+            pinMode(IR_PIN, INPUT);
+
+            // Start with the LED off
+            analogWrite(LED_PIN, 0);
+          }
+
+          // Loop function runs repeatedly forever
+          void loop() {
+            // IR decoding
+            // Only check IR when not touching and 300ms have passed since last valid press
+            if (isTouched == false && millis() - lastIRTime > 300) {
+
+              // Wait for the IR signal to go low (start of a pulse)
+              if (digitalRead(IR_PIN) == LOW) {
+
+                // Measure the low pulse duration in microseconds (20ms timeout)
+                long duration = pulseIn(IR_PIN, LOW, 20000);
+
+                // Print the measured pulse width to the serial monitor for debugging.
+                // Useful for finding the unique value of the power button.
+                if (duration > 0) {
+                  Serial.print("IR Duration: ");
+                  Serial.println(duration);
+                }
+
+                // Check if the duration matches the power button (measured 500-650us)
+                if (duration > 500 && duration < 650) {
+
+                  // If the light is currently off, turn it on
+                  if (isLightOn == false) {
+                    // Mark the light as on
+                    isLightOn = true;
+                    // Set brightness to maximum
+                    brightness = 255;
+                    // Next fade direction will be dimmer
+                    fadeDirection = -1;
+                    // Apply the brightness to the LED strip
+                    analogWrite(LED_PIN, brightness);
+                  } else {
+                    // Otherwise, turn the light off
+                    isLightOn = false;
+                    // Set PWM output to 0
+                    analogWrite(LED_PIN, 0);
+                  }
+
+                  // Turn the buzzer on
+                  digitalWrite(BUZZER_PIN, HIGH);
+                  // Wait 50ms for the beep
+                  delay(50);
+                  // Turn the buzzer off
+                  digitalWrite(BUZZER_PIN, LOW);
+
+                  // Record the time of this valid IR press
+                  lastIRTime = millis();
+                }
+              }
+            }
+
+            // Capacitive touch fading
+            // Read the smoothed capacitive sensor value (30 samples)
+            int sensorValue = cs_6_7.capacitiveSensor(30);
+
+            // If the sensor reading is above the touch threshold
+            if (sensorValue > 800) {
+              // Mark the pad as touched
+              if (isTouched == false) {
+                isTouched = true;
+              }
+
+              // Only fade if the light is currently on
+              if (isLightOn == true) {
+                // Adjust brightness by the current fade direction
+                brightness = brightness + fadeDirection;
+
+                // Clamp brightness at maximum and flip direction
+                if (brightness >= 255) {
+                  brightness = 255;
+                  fadeDirection = -1;
+                // Clamp brightness at minimum and flip direction
+                } else if (brightness <= 0) {
+                  brightness = 0;
+                  fadeDirection = 1;
+                }
+
+                // Apply the new brightness to the LED strip
+                analogWrite(LED_PIN, brightness);
+              }
+            } else {
+              // If the pad is released, clear the touched flag
+              if (isTouched == true) {
+                isTouched = false;
+              }
+              // Small delay that allows the loop to run smoothly without being too slow.
+              delay(0.5);
+            }
+
+            // Short delay to keep the loop stable
+            delay(5);
+          }
+        </code></pre>
+      </div>
+
+      <br>
+      <div style="text-align: left;">
+        <h3 style="text-align: center;">Technical Write-up</h3>
+        <h4 style="font-size: 1.1em;">Concept</h4>
+        <p>
+        The Interactive Touch &amp; Remote Light is a prototype designed for users who want to control a hard-to-reach light without leaving their bed or sofa. The device solves the problem of turning a light on/off from a distance.
+        </p>
+
+        <br>
+        <p>
+        It provides two input methods:
+        </p>
+        <ul>
+          <li>An <b>IR remote</b> for on/off control from across the room.</li>
+          <li>A <b>capacitive touch pad</b> for smooth brightness adjustment.</li>
+        </ul>
+        
+        <p>
+        It provides two output methods:
+        </p>
+        <ul>
+          <li>A <b>12V LED strip</b> for the main light.</li>
+          <li>A <b>passive buzzer</b> for audio confirmation.</li>
+        </ul>
+
+        <br>
+        <p>
+        The product is packaged inside a box/bucket enclosure with the touch pad exposed on the surface, making it a standalone device powered by a power bank.
+        </p>
+
+        <br>
+        <h4 style="font-size: 1.1em;">Implementation</h4>
+
+        <p><b>1. Power and Switching</b></p>
+        <p>
+        The LED strip requires 12V, which the Arduino cannot supply directly. An N-MOSFET is used as a switch between the 12V supply and the LED strip. The MOSFET gate is connected to Arduino Pin 11 (PWM-capable). The 12V power supply ground and the Arduino GND are connected together, so the MOSFET can properly switch the load.
+        </p>
+        <br>
+        <p><b>2. IR Remote Input</b></p>
+        <p>
+        The IR receiver output is connected to Pin 2. Instead of using the IRremote library, the code hand-decodes the IR signal using pulseIn(). This was because the IRremote library conflicted with other code, causing the LED to instantly turn off. By reading the pulse width directly, the conflict was eliminated.
+        </p>
+        <br>
+        <p>
+        Different remote buttons produce different pulse widths. The power button was measured to produce a pulse width between 500 and 650 microseconds, so the code only toggles the light when this range is detected. A 300ms cooldown (millis() - lastIRTime &gt; 300) prevents a single press from being registered multiple times. The lastIRTime variable is stored as unsigned long because millis() returns unsigned long.
+        </p>
+        <br>
+        <p>
+        When a valid press is detected:
+        </p>
+        <ul>
+          <li>If the light is off, it turns on at full brightness (255) and the fade direction is set to dimmer.</li>
+          <li>If the light is on, it turns off.</li>
+          <li>The buzzer beeps for 50ms as audio confirmation.</li>
+        </ul>
+        <br>
+        <p><b>3. Capacitive Touch Input</b></p>
+        <p>
+        The capacitive touch sensor uses Pin 6 (send) and Pin 7 (receive) with a 1MΩ resistor between them. The CapacitiveSensor library reads a smoothed value (30 samples). When the reading exceeds 800, the pad is considered touched.
+        </p>
+        <br>
+        <p>
+        While touched and the light is on:
+        </p>
+        <ul>
+          <li>Brightness changes by fadeDirection each loop (initially -1, getting dimmer).</li>
+          <li>At 0, direction flips to +1 (brighter).</li>
+          <li>At 255, direction flips to -1 (dimmer).</li>
+          <li>The new brightness is written to Pin 11 via analogWrite(), which drives the MOSFET and therefore the LED strip.</li>
+        </ul>
+        <br>
+        <p>
+        When the pad is released, the brightness stops changing and locks at its current value.
+        </p>
+
+        <br>
+        <p><b>4. Buzzer Feedback</b></p>
+        <p>
+        The passive buzzer is connected to Pin 10. It only beeps on a valid IR remote press.
+        </p>
+        <br>
+
+        <p><b>5. Enclosure and Portability</b></p>
+        <p>
+        All components are mounted inside a box/bucket enclosure. The IR receiver is exposed through a cut hole so it can detect remote signals. The capacitive touch pad is mounted on the surface for easy access. The device is powered by a power bank connected to the Arduino USB port, making it fully standalone and portable.
+        </p>
+
+      </div>
+    </div>
+    <br>
+
+    <div style="text-align: left;">
+      <h2 style="text-align: center;">Process</h2>
+      <p>
+        I chose this project because I often find myself too comfortable in bed to get up and turn on/off the main light. The light switch is far from my bed, and walking over to it is both inconvenient and slightly annoying. I wanted to build a device that lets me control a hard-to-reach light from a distance, without having to get up.
+      </p>
+      <br>
+      <h3>Initial plan:</h3>
+      <p>
+        My first plan was to use a <i>servo motor</i> to physically flip the wall switch. I imagined a robotic arm that could push the switch up and down. The input would be an <i>IR remote</i>, and the output would be the servo. I also planned to use an <i>ultrasonic sensor</i> to detect hand gestures for <i>buzzer</i> control.
+      </p>
+      <div class="resistor-calculation">
+        <img src="fpp.jpg" />
+        <img src="fpp2.jpg" style="width: 80%; box-sizing: border-box; box-shadow: 2px 2px rgba(0,0,0,0.3); border: 1px solid #ccc;" />
+        <img src="fp_sch1.jpg" style="width: 80%; box-sizing: border-box;" />
+        <img src="fp_s1.jpg" style="width: 80%; box-sizing: border-box;" />
+        <img src="fp_1.gif" style="width: 80%; box-sizing: border-box; grid-column: span 2;" /> 
+
+      </div>
+      <p>
+        <b>The challenge:</b> The servo motor did not work as expected. When powered by a 9V battery, the servo either did not move or caused the Arduino to reset. The reason was that the servo draws a large current spike when it starts moving, and the 9V battery could not supply enough current.
+      </p>
+      <br>
+      <p>
+        To navigate this, I replaced the servo with a <i>12V LED strip</i> controlled by an N-MOSFET. This removed the need for a mechanical arm and made the project much more stable. The LED strip draws current from an external 12V supply, and the MOSFET handles the switching, so the Arduino only sends a small control signal.
+      </p>
+
+      <br>
+      <h3>Second Iteration:</h3>
+      <p>
+        After switching to the LED strip, I used an ultrasonic sensor to control brightness. I met the biggest challenge of this project in this iteration.
+      </p>
+      <div class="resistor-calculation">
+        <img src="fp_sch2.jpg" width="80%" />
+        <img src="fp_2.gif" width="80%" />
+      </div>
+      <p><b>The Biggest challenge:</b> I used the IRremote library for the remote control. When both libraries were used, the LED would instantly turn off whenever I interacted with the ultrasonic sensor. The fading function never worked. I spent many hours debugging the circuit and the code, but the problem persisted.</p>
+      <br>
+      <p>But at this stage, I hadn't found the solution yet, so I replaced the ultrasonic sensor with a more familiar capacitive touch pad to make debugging more controllable.</p>
+      
+      <br>
+      <h3>Final Iteration:</h3>
+      <div>
+        <img src="fp_cat.jpg" width="80%" />
+        <p>
+          <b>The challenge:</b> The same problem persisted. The LED would instantly turn off whenever I touched the pad. The fading function never worked.
+        </p>
+        <p>
+          <b>The solution:</b> I removed the IRremote library and hand-decoded the IR signal using pulseIn(). This solved the conflict, and the fading function worked perfectly. The final product is a stable and functional device that meets the design goals.
+        </p>
+      </div>
+      <br>
+      <h3>Lessons Learned</h3>
+      <p>
+        The most important lesson I learned is that libraries can conflict. Libraries that work perfectly on their own may interfere with other code when used together. I also learned the importance of starting early. Having time to iterate allowed me to refine the design and address issues before they became critical.
+      </p>
+    </div>
+    <br>
+
+    <div style="width: 80%; margin: 0 auto; text-align: center;">
+      <p><a href="index.html">Back to Home</a></p>
+    </div>
+
   </body>
 </html>
